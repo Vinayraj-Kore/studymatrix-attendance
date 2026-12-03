@@ -17,6 +17,44 @@ A full-stack **Android & Web Academic Attendance Management Platform** built for
 
 ---
 
+## App Screenshots
+
+### Faculty & Live Bluetooth Discovery Flow
+
+<table>
+  <tr>
+    <td align="center"><b>1. Welcome &amp; Live DB Check</b></td>
+    <td align="center"><b>2. Faculty Command Desk</b></td>
+    <td align="center"><b>3. Live Bluetooth Scan</b></td>
+    <td align="center"><b>4. Matched &amp; Manual Roster</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-welcome-backend-check.png" width="210" alt="Welcome & Backend Check" /></td>
+    <td align="center"><img src="docs/screenshots/02-faculty-desk.png" width="210" alt="Faculty Desk" /></td>
+    <td align="center"><img src="docs/screenshots/03-bluetooth-live-scan.png" width="210" alt="Live Bluetooth Discovery" /></td>
+    <td align="center"><img src="docs/screenshots/04-bluetooth-matched-roster.png" width="210" alt="Matched & Manual Override Roster" /></td>
+  </tr>
+</table>
+
+### Student Workspace & Attendance Reports
+
+<table>
+  <tr>
+    <td align="center"><b>5. Bluetooth Tag Binding</b></td>
+    <td align="center"><b>6. Student Self-Test &amp; Live Alert</b></td>
+    <td align="center"><b>7. Interactive Attendance Log</b></td>
+    <td align="center"><b>8. Records &amp; Audit Summary</b></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/05-student-bluetooth-setup.png" width="210" alt="Student Bluetooth Device Setup" /></td>
+    <td align="center"><img src="docs/screenshots/06-student-home-selftest.png" width="210" alt="Student Dashboard & Bluetooth Test" /></td>
+    <td align="center"><img src="docs/screenshots/07-student-attendance-log.png" width="210" alt="Student Attendance History" /></td>
+    <td align="center"><img src="docs/screenshots/08-faculty-records-audit.png" width="210" alt="Faculty Attendance Records Audit" /></td>
+  </tr>
+</table>
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -57,6 +95,7 @@ studymatrix-attendance/
 ├── drizzle/                 # Drizzle MySQL schema and migrations
 ├── lib/                     # Bluetooth Classic bridge, exports, notifications, tRPC client
 ├── shared/                  # Pure domain logic (code generation, tag rules, nearby-device checks)
+├── docs/screenshots/        # App UI screenshots displayed in README
 ├── scripts/                 # Env loader, Gradle patcher, DB reset/seed helpers
 ├── tests/                   # Vitest unit tests for domain rules
 ├── schema.sql               # Reference SQL schema
