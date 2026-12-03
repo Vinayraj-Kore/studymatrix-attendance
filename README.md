@@ -131,4 +131,5 @@ This project is actively being developed and refined. Current areas of ongoing w
 **Vinayraj Kore**  
 Computer Engineering Student · Institute of Civil and Rural Engineering (ICRE), Gargoti  
 Founder, StudyMatrix & Kore Travels Booking  
-LinkedIn: [linkedin.com/in/vinayraj-kore-841918452](https://www.linkedin.com/in/vinayraj-kore-841918452/)
+LinkedIn: [linkedin.com/in/vinayraj-kore-841918452](https://www.linkedin.com/in/vinayraj-kore-841918452/)  
+GitHub: [github.com/Vinayraj-Kore/studymatrix-attendance](https://github.com/Vinayraj-Kore/studymatrix-attendance)
