@@ -43,10 +43,6 @@ export function getApiBaseUrl(): string {
     if (apiHostname !== hostname) {
       return `${protocol}//${apiHostname}`;
     }
-    // Pattern: localhost -> localhost:3000
-    if (hostname === "localhost" || hostname === "127.0.0.1") {
-      return `${protocol}//${hostname}:3000`;
-    }
   }
 
   // Fallback to empty (will use relative URL)

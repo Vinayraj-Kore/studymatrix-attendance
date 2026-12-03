@@ -32,7 +32,6 @@ export const studentProfiles = mysqlTable("student_profiles", {
   enrollmentNumber: varchar("enrollmentNumber", { length: 64 }).notNull().unique(),
   rollNumber: varchar("rollNumber", { length: 64 }).notNull(),
   mobileNumber: varchar("mobileNumber", { length: 32 }).notNull(),
-  parentMobileNumber: varchar("parentMobileNumber", { length: 32 }).notNull(),
   department: varchar("department", { length: 128 }).notNull().default("Computer Department"),
   classDivision: varchar("classDivision", { length: 128 }).notNull(),
   deviceTag: varchar("deviceTag", { length: 80 }).notNull().unique(),

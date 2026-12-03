@@ -11,7 +11,5 @@ export default defineConfig({
   dialect: "mysql",
   dbCredentials: {
     url: connectionString,
-    // Add SSL support for remote hosted DBs like Aiven
-    ssl: { rejectUnauthorized: true },
   },
 });

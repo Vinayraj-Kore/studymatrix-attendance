@@ -46,7 +46,6 @@ export const appRouter = router({
         enrollmentNumber: z.string().min(4).max(64),
         rollNumber: z.string().min(1).max(64),
         mobileNumber: z.string().min(8).max(32),
-        parentMobileNumber: z.string().min(8).max(32),
         classDivision: z.string().min(1).max(128),
         password: z.string().min(8).max(128),
       })).mutation(async ({ input, ctx }) => {
@@ -79,14 +78,6 @@ export const appRouter = router({
         await db.changeLocalAdminPassword(input.userId, input.currentPassword, input.nextPassword);
         return { changed: true };
       }),
-      registerFaculty: superAdminProcedure.input(z.object({
-        fullName: z.string().min(3).max(255),
-        facultyId: z.string().min(1).max(128),
-        accessRole: z.enum(["admin", "superadmin"]),
-        password: z.string().min(8).max(128),
-      })).mutation(async ({ input }) => {
-        return db.registerLocalFaculty(input);
-      }),
     }),
   }),
   profiles: router({
@@ -94,13 +85,11 @@ export const appRouter = router({
       student: await db.getStudentProfile(ctx.user.id),
       faculty: await db.getFacultyProfile(ctx.user.id),
     })),
-    myStudentProfile: protectedProcedure.query(async ({ ctx }) => db.getStudentProfile(ctx.user.id)),
     registerStudent: protectedProcedure.input(z.object({
       fullName: z.string().min(3).max(255),
       enrollmentNumber: z.string().min(4).max(64),
       rollNumber: z.string().min(1).max(64),
       mobileNumber: z.string().min(8).max(32),
-      parentMobileNumber: z.string().min(8).max(32),
       classDivision: z.string().min(1).max(128),
     })).mutation(async ({ ctx, input }) => {
       const deviceTag = createDeviceTag(input.enrollmentNumber);
@@ -132,7 +121,6 @@ export const appRouter = router({
   }),
   catalog: router({
     list: facultyProcedure.query(({ ctx }) => db.listAdminSubjects(ctx.user.id)),
-    listAll: protectedProcedure.query(() => db.listAllSubjects()),
     create: facultyProcedure.input(z.object({
       name: z.string().min(2).max(255),
       code: z.string().min(2).max(64),
@@ -214,8 +202,7 @@ export const appRouter = router({
     }),
     closeSession: facultyProcedure.input(z.object({ sessionId: z.number().int().positive() })).mutation(async ({ ctx, input }) => {
       await db.closeAttendanceSession(input.sessionId, ctx.user.id);
-      const absenceSmsDetails = await db.getAbsenceSmsDetails(input.sessionId);
-      return { closed: true, absenceSmsDetails };
+      return { closed: true };
     }),
     sessionRecords: facultyProcedure.input(z.object({ sessionId: z.number().int().positive() })).query(async ({ ctx, input }) => {
       const session = await db.getAttendanceSession(input.sessionId);
@@ -224,11 +211,32 @@ export const appRouter = router({
     }),
     studentHistory: protectedProcedure.input(dateRangeSchema).query(({ ctx, input }) => db.listStudentAttendanceHistory(ctx.user.id, input.startDate, input.endDate)),
     dailyAbsences: facultyProcedure.input(dateRangeSchema).query(({ ctx, input }) => db.listDailyAbsences(ctx.user.id, input.startDate, input.endDate)),
-    absenceSmsDetails: facultyProcedure.input(z.object({ sessionId: z.number().int().positive() })).query(async ({ ctx, input }) => {
-      const session = await db.getAttendanceSession(input.sessionId);
-      if (!session || session.adminId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN" });
-      return db.getAbsenceSmsDetails(input.sessionId);
+    activeSession: protectedProcedure.query(async ({ ctx }) => {
+      const student = await db.getStudentProfile(ctx.user.id);
+      if (student) return db.getActiveAttendanceSession({ classDivision: student.classDivision });
+      return db.getActiveAttendanceSession({ adminId: ctx.user.id });
     }),
+    studentsInClass: facultyProcedure.input(z.object({ classDivision: z.string().max(128).optional() }).optional()).query(({ input }) => db.listStudentsByClass(input?.classDivision)),
+    submitSession: facultyProcedure.input(z.object({
+      sessionId: z.number().int().positive(),
+      records: z.array(z.object({
+        studentId: z.number().int().positive(),
+        status: z.enum(["present", "absent", "manual"]),
+        method: z.enum(["bluetooth", "wifi", "code", "manual"]),
+      })),
+    })).mutation(async ({ ctx, input }) => {
+      const session = await db.getAttendanceSession(input.sessionId);
+      if (!session || session.adminId !== ctx.user.id) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "This attendance session is unavailable" });
+      }
+      for (const record of input.records) {
+        await db.upsertAttendanceRecord({ sessionId: input.sessionId, ...record, markedByAdminId: ctx.user.id });
+      }
+      await db.closeAttendanceSession(input.sessionId, ctx.user.id);
+      return { saved: true, count: input.records.length };
+    }),
+    latestReport: facultyProcedure.query(({ ctx }) => db.getLatestSessionReport(ctx.user.id)),
+    adminDashboard: facultyProcedure.query(({ ctx }) => db.getAdminDashboardStats(ctx.user.id)),
   }),
   notices: router({
     list: protectedProcedure.input(z.object({ classDivision: z.string().max(128).optional() }).optional()).query(({ input }) => db.listNotices(input?.classDivision)),
@@ -241,43 +249,6 @@ export const appRouter = router({
       const rows = await db.listRecordsForSession(input.sessionId);
       const csv = ["studentId,status,method,markedAt", ...rows.map((row) => `${row.studentId},${row.status},${row.method},${row.markedAt.toISOString()}`)].join("\n");
       return { filename: `attendance-session-${input.sessionId}.csv`, content: csv };
-    }),
-  }),
-  students: router({
-    listByClass: facultyProcedure.input(z.object({ classDivision: z.string().max(128) })).query(({ input }) => db.listStudentsByClass(input.classDivision)),
-    getDetail: facultyProcedure.input(z.object({ studentUserId: z.number().int().positive() })).query(async ({ input }) => {
-      const [profile, attendance] = await Promise.all([
-        db.getStudentProfileById(input.studentUserId),
-        db.getStudentAttendanceByUserId(input.studentUserId),
-      ]);
-      if (!profile) throw new TRPCError({ code: "NOT_FOUND", message: "Student profile not found" });
-      return { profile, attendance };
-    }),
-    updateProfile: facultyProcedure.input(z.object({
-      studentUserId: z.number().int().positive(),
-      fullName: z.string().min(2).max(255),
-      mobileNumber: z.string().min(8).max(32),
-      parentMobileNumber: z.string().min(8).max(32),
-      classDivision: z.string().min(1).max(128),
-      rollNumber: z.string().min(1).max(64),
-    })).mutation(async ({ input }) => {
-      await db.updateStudentProfileById(input.studentUserId, input);
-      return { saved: true };
-    }),
-    deleteProfile: facultyProcedure.input(z.object({
-      studentUserId: z.number().int().positive(),
-      adminPassword: z.string().min(1).max(128),
-    })).mutation(async ({ ctx, input }) => {
-      await db.verifyLocalAdminPassword(ctx.user.id, input.adminPassword);
-      await db.deleteStudentById(input.studentUserId);
-      return { deleted: true };
-    }),
-    updateAttendance: facultyProcedure.input(z.object({
-      recordId: z.number().int().positive(),
-      status: z.enum(["present", "absent", "manual"]),
-    })).mutation(async ({ input }) => {
-      await db.updateAttendanceRecordStatus(input.recordId, input.status);
-      return { saved: true };
     }),
   }),
 });

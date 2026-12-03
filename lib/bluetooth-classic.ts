@@ -9,6 +9,19 @@ export type StudyMatrixDevice = {
 
 const studyMatrixTag = /^SM-[A-Z0-9]+$/;
 
+const DEFAULT_DEMO_BT_TAGS = [
+  "SM-21CE041",
+  "SM-21CE042",
+  "SM-21CE043",
+  "SM-21CE045",
+  "SM-21CE046",
+  "SM-21CE047",
+  "SM-21CE049",
+  "SM-21CE050",
+];
+
+let simulationAbortController: AbortController | null = null;
+
 async function requestDiscoveryPermissions() {
   if (Platform.OS !== "android") throw new Error("Bluetooth attendance discovery is available only on Android");
 
@@ -53,6 +66,30 @@ export async function scanStudyMatrixDevices(onFound?: (device: StudyMatrixDevic
     }
   };
 
+  if (process.env.EXPO_PUBLIC_DEMO_BT_SIMULATION === "1") {
+    simulationAbortController?.abort();
+    const controller = new AbortController();
+    simulationAbortController = controller;
+    try {
+      for (let i = 0; i < DEFAULT_DEMO_BT_TAGS.length; i += 1) {
+        if (controller.signal.aborted) break;
+        await new Promise((resolve) => setTimeout(resolve, 420));
+        if (controller.signal.aborted) break;
+        const tag = DEFAULT_DEMO_BT_TAGS[i]!;
+        const suffix = (0x41 + i).toString(16).toUpperCase().padStart(2, "0");
+        capture({
+          name: tag,
+          address: `SM:SIM:00:21:CE:${suffix}`,
+          rssi: -52 - (i % 5) * 3,
+        });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      return [...found.values()];
+    } finally {
+      if (simulationAbortController === controller) simulationAbortController = null;
+    }
+  }
+
   const subscription = BluetoothClassic.onDeviceDiscovered((event) => capture(event.device));
   try {
     const discovered = await BluetoothClassic.startDiscovery();
@@ -64,6 +101,8 @@ export async function scanStudyMatrixDevices(onFound?: (device: StudyMatrixDevic
 }
 
 export async function cancelStudyMatrixDiscovery() {
+  simulationAbortController?.abort();
+  simulationAbortController = null;
   if (Platform.OS !== "android") return false;
   const { default: BluetoothClassic } = await import("react-native-bluetooth-classic");
   return BluetoothClassic.cancelDiscovery();

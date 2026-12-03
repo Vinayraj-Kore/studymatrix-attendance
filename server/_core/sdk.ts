@@ -200,7 +200,7 @@ class SDKServer {
 
       return {
         openId,
-        appId,
+        appId: typeof appId === "string" ? appId : "",
         name,
       };
     } catch (error) {
